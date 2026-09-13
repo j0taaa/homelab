@@ -6,6 +6,8 @@ services:
     command:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
       # EntryPoints
       - "--entrypoints.web.address=:80"
       # Dashboard
@@ -22,6 +24,7 @@ services:
 
     volumes:
       - ${infra__docker_socket:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - ./dynamic:/etc/traefik/dynamic:ro
 
     networks:
       - proxy

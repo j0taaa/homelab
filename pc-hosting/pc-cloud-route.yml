@@ -1,0 +1,16 @@
+http:
+  routers:
+    pc-public-apps:
+      # Cloud's T3 route also uses priority 1; exclude it explicitly.
+      # Other existing app routes have higher computed priorities.
+      rule: "HostRegexp(`{app:[a-z0-9-]+}.jaypussy.site`) && !Host(`t3.jaypussy.site`)"
+      priority: 1
+      entryPoints:
+        - web
+      service: pc-public-apps
+  services:
+    pc-public-apps:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: "http://100.71.78.20:8090"

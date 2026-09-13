@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Publish a static build or a localhost app at NAME.jaypussy.site."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+import uuid
+
+BASE = Path('/srv/www/pc-apps')
+CONFIG = Path('/etc/nginx/pc-apps')
+DOMAIN = 'jaypussy.site'
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def install_config(name, text):
+    target = CONFIG / (name + '.conf')
+    previous = target.read_bytes() if target.exists() else None
+    with tempfile.TemporaryDirectory(prefix='host-app-') as tmp:
+        source = Path(tmp) / 'app.conf'
+        if text is None:
+            run('sudo', 'rm', '--', str(target))
+        else:
+            source.write_text(text)
+            run('sudo', 'install', '-m', '644', str(source), str(target))
+        try:
+            run('sudo', 'nginx', '-t')
+            run('sudo', 'systemctl', 'reload', 'nginx')
+        except subprocess.CalledProcessError:
+            if previous is None:
+                run('sudo', 'rm', '-f', '--', str(target))
+            else:
+                source.write_bytes(previous)
+                run('sudo', 'install', '-m', '644', str(source), str(target))
+            run('sudo', 'nginx', '-t')
+            run('sudo', 'systemctl', 'reload', 'nginx')
+            raise
+
+
+def check_cloud_collision(host):
+    remote = '''import json, urllib.request
+data=json.load(urllib.request.urlopen('http://127.0.0.1:8080/api/http/routers',timeout=10))
+print(json.dumps([r.get('rule','') for r in data if r.get('name') != 'pc-public-apps@file']))'''
+    proc = subprocess.run(
+        ['tailscale', 'ssh', 'root@cloud', 'python3 -c ' + shlex.quote(remote)],
+        check=True, text=True, capture_output=True, timeout=30,
+    )
+    for rule in json.loads(proc.stdout):
+        if host in re.findall(r'`([^`]+)`', rule):
+            raise SystemExit(f'{host} already has a route on Cloud. Choose another app name.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command', required=True)
+    static = sub.add_parser('static', help='Publish only a static build directory')
+    static.add_argument('name')
+    static.add_argument('directory', type=Path)
+    proxy = sub.add_parser('proxy', help='Publish an app already running on localhost')
+    proxy.add_argument('name')
+    proxy.add_argument('port', type=int)
+    remove = sub.add_parser('remove', help='Unpublish an app; retain its static files')
+    remove.add_argument('name')
+    sub.add_parser('list', help='List published apps')
+    args = parser.parse_args()
+    if args.command == 'list':
+        for p in sorted(CONFIG.glob('*.conf')):
+            print(f'https://{p.stem}.{DOMAIN}')
+        return
+    if not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', args.name):
+        parser.error('Use a lowercase DNS label: letters, numbers, and internal hyphens.')
+    target = CONFIG / (args.name + '.conf')
+    if args.command == 'remove':
+        if not target.exists():
+            parser.error('This app is not published on this PC.')
+        install_config(args.name, None)
+        print(f'Unpublished {args.name}; retained its static files.')
+        return
+    if args.command == 'proxy' and (not 1 <= args.port <= 65535 or args.port == 8090):
+        parser.error('Use a valid app port other than the hosting listener 8090.')
+    host = f'{args.name}.{DOMAIN}'
+    check_cloud_collision(host)
+    common = f'''# Managed by host-app. Source: /home/jota/projects/misc/public-hosting
+server {{
+    listen 127.0.0.1:8090;
+    listen 100.71.78.20:8090;
+    server_name {host};
+    allow 127.0.0.1;
+    allow 100.68.89.93;
+    deny all;
+    server_tokens off;
+    absolute_redirect off;
+    add_header X-Content-Type-Options nosniff always;
+    access_log /var/log/nginx/pc-apps-access.log;
+    error_log /var/log/nginx/pc-apps-error.log;
+'''
+    copied = None
+    if args.command == 'static':
+        source = args.directory.expanduser().resolve(strict=True)
+        if not source.is_dir() or not (source / 'index.html').is_file():
+            parser.error('Static build directory must contain index.html.')
+        if source == BASE or BASE in source.parents:
+            parser.error('Use the original build directory, not a hosted release.')
+        for root, dirs, files in os.walk(source, followlinks=False):
+            dirs[:] = [d for d in dirs if not d.startswith('.')]
+            for name in dirs + [f for f in files if not f.startswith('.')]:
+                if (Path(root) / name).is_symlink():
+                    parser.error('Build output must not contain symbolic links.')
+        copied = BASE / args.name / uuid.uuid4().hex
+        copied.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+        shutil.copytree(source, copied, ignore=shutil.ignore_patterns('.*'))
+        for root, dirs, files in os.walk(copied):
+            os.chmod(root, 0o755)
+            for name in files:
+                os.chmod(Path(root) / name, 0o644)
+        body = f'''    root {copied};
+    index index.html;
+    autoindex off;
+    disable_symlinks on;
+    location ~ /\\. {{ deny all; }}
+    location / {{
+        limit_except GET {{ deny all; }}
+        try_files $uri $uri/ =404;
+    }}
+'''
+    else:
+        body = f'''    location / {{
+        proxy_pass http://127.0.0.1:{args.port};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $pc_connection_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }}
+'''
+    try:
+        install_config(args.name, common + body + '}\n')
+    except Exception:
+        if copied is not None:
+            shutil.rmtree(copied)
+        raise
+    print(f'Published https://{host}')
+    if copied:
+        print(f'Static snapshot: {copied}')
+    else:
+        print(f'Backend: http://127.0.0.1:{args.port} (keep your app running)')
+
+
+if __name__ == '__main__':
+    main()
