@@ -26,3 +26,7 @@ Thumbs.db
 _actions/
 _PipelineMapping/
 homelab/
+
+# Host-specific traefik file-provider routes (IPs/hostnames); kept on the server only
+infra/dynamic/*
+!infra/dynamic/.gitkeep
