@@ -9,9 +9,10 @@ services:
     environment:
       - NODE_ENV=production
       - DATABASE_URL=postgresql://postgres:postgres@duchinese-clone-db:5432/hanzilane?schema=public
-      - BETTER_AUTH_SECRET=${duchinese_clone__better_auth_secret:-change-me-in-.env}
+      - BETTER_AUTH_SECRET=${duchinese_clone__better_auth_secret:?set duchinese_clone__better_auth_secret in .env}
       - BETTER_AUTH_URL=https://chinese.${shared__base_domain:-jaypussy.site}
       - NEXT_PUBLIC_APP_URL=https://chinese.${shared__base_domain:-jaypussy.site}
+      - OPENROUTER_API_KEY=${duchinese_clone__openrouter_api_key:-}
     networks:
       - proxy
       - duchinese-clone-internal

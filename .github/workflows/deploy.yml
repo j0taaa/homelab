@@ -67,6 +67,10 @@ jobs:
           canvas_wrapper__canvas_key=${{ secrets.CANVAS_WRAPPER__CANVAS_KEY }}
           canvas_wrapper__canvas_api_base=${{ vars.CANVAS_WRAPPER__CANVAS_API_BASE || 'https://pucminas.instructure.com/api/v1' }}
 
+          # Duchinese clone
+          duchinese_clone__better_auth_secret=${{ secrets.DUCHINESE_CLONE__BETTER_AUTH_SECRET }}
+          duchinese_clone__openrouter_api_key=${{ secrets.DUCHINESE_CLONE__OPENROUTER_API_KEY }}
+
           ENVFILE
 
       - name: Login to GitHub Container Registry
@@ -96,6 +100,8 @@ jobs:
           cd ../make-prediction
           docker compose --env-file ../.env down
           cd ../canvas-wrapper
+          docker compose --env-file ../.env down
+          cd ../duchinese-clone
           docker compose --env-file ../.env down
 
       - name: Deploy infrastructure
@@ -162,6 +168,12 @@ jobs:
         run: |
           cd canvas-wrapper
           docker compose --env-file ../.env pull
+          docker compose --env-file ../.env up -d
+
+      - name: Deploy duchinese-clone
+        run: |
+          cd duchinese-clone
+          docker compose --env-file ../.env pull --ignore-pull-failures
           docker compose --env-file ../.env up -d
 
       - name: Cleanup old images
