@@ -29,7 +29,6 @@ Internet → (Cloudflare Tunnel) → Traefik → Services
 | **crafty-controller** | Minecraft server manager | `crafty.<domain>` |
 | **word-mastermind** | Word guessing game | `wordmastermind.<domain>` |
 | **dev-env** | Development environment | `dev.<domain>` |
-| **oddparty** | Event marketplace app | `oddparty.<domain>` |
 | **make-prediction** | Timestamped prediction proof app | `makeprediction.<domain>` |
 | **canvas-wrapper** | Canvas dashboard wrapper | `canvas.<domain>` |
 

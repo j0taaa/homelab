@@ -12,9 +12,17 @@ jobs:
       contents: read
       packages: read
     
+    # Deploy from the single server checkout (not the runner's _work copy),
+    # so local-only files like infra/dynamic/ and .env stay in one place.
+    defaults:
+      run:
+        working-directory: /srv/projects/homelab
+
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Update server checkout
+        run: |
+          git fetch origin main
+          git merge --ff-only origin/main
 
       - name: Prepare Docker config (no credential helper)
         run: |
@@ -85,13 +93,9 @@ jobs:
           docker compose --env-file ../.env down
           cd ../crafty-controller
           docker compose --env-file ../.env down
-          cd ../oddparty
-          docker compose --env-file ../.env down
           cd ../make-prediction
           docker compose --env-file ../.env down
           cd ../canvas-wrapper
-          docker compose --env-file ../.env down
-          cd ../underleaf
           docker compose --env-file ../.env down
 
       - name: Deploy infrastructure
@@ -148,12 +152,6 @@ jobs:
           docker compose --env-file ../.env pull
           docker compose --env-file ../.env up -d
 
-      - name: Deploy oddparty
-        run: |
-          cd oddparty
-          docker compose --env-file ../.env pull
-          docker compose --env-file ../.env up -d
-
       - name: Deploy make-prediction
         run: |
           cd make-prediction
@@ -163,12 +161,6 @@ jobs:
       - name: Deploy canvas-wrapper
         run: |
           cd canvas-wrapper
-          docker compose --env-file ../.env pull
-          docker compose --env-file ../.env up -d
-
-      - name: Deploy underleaf
-        run: |
-          cd underleaf
           docker compose --env-file ../.env pull
           docker compose --env-file ../.env up -d
 
