@@ -70,6 +70,8 @@ jobs:
           # Duchinese clone
           duchinese_clone__better_auth_secret=${{ secrets.DUCHINESE_CLONE__BETTER_AUTH_SECRET }}
           duchinese_clone__openrouter_api_key=${{ secrets.DUCHINESE_CLONE__OPENROUTER_API_KEY }}
+          duchinese_clone__jaymoney_api_key=${{ secrets.DUCHINESE_CLONE__JAYMONEY_API_KEY }}
+          duchinese_clone__jaymoney_webhook_secret=${{ secrets.DUCHINESE_CLONE__JAYMONEY_WEBHOOK_SECRET }}
 
           ENVFILE
 

@@ -13,6 +13,8 @@ services:
       - BETTER_AUTH_URL=https://chinese.${shared__base_domain:-jaypussy.site}
       - NEXT_PUBLIC_APP_URL=https://chinese.${shared__base_domain:-jaypussy.site}
       - OPENROUTER_API_KEY=${duchinese_clone__openrouter_api_key:-}
+      - JAYMONEY_API_KEY=${duchinese_clone__jaymoney_api_key:-}
+      - JAYMONEY_WEBHOOK_SECRET=${duchinese_clone__jaymoney_webhook_secret:-}
     networks:
       - proxy
       - duchinese-clone-internal
