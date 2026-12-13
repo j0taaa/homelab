@@ -1,6 +1,8 @@
 services:
   duchinese-clone:
-    image: ghcr.io/j0taaa/duchinese-clone:latest
+    image: hanzilane:900329e278e3fb4edd0d2b93c59678216e29fbca
+    # The deployment script migrates and seeds once using a temporary database role.
+    command: ["node", "server.js"]
     container_name: duchinese-clone
     restart: unless-stopped
     depends_on:
@@ -8,7 +10,7 @@ services:
         condition: service_healthy
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://postgres:postgres@duchinese-clone-db:5432/hanzilane?schema=public
+      - DATABASE_URL=postgresql://hanzi_app:${duchinese_clone__db_password:?set duchinese_clone__db_password}@duchinese-clone-db:5432/hanzilane?schema=public
       - BETTER_AUTH_SECRET=${duchinese_clone__better_auth_secret:?set duchinese_clone__better_auth_secret in .env}
       - BETTER_AUTH_URL=https://chinese.${shared__base_domain:-jaypussy.site}
       - NEXT_PUBLIC_APP_URL=https://chinese.${shared__base_domain:-jaypussy.site}
@@ -24,21 +26,6 @@ services:
       - "traefik.http.routers.duchinese-clone.entrypoints=web"
       - "traefik.http.services.duchinese-clone.loadbalancer.server.port=3000"
       - "traefik.docker.network=proxy"
-      - "com.centurylinklabs.watchtower.enable=true"
-      - "com.centurylinklabs.watchtower.scope=duchinese-clone"
-
-  watchtower:
-    image: containrrr/watchtower:latest
-    container_name: duchinese-clone-watchtower
-    restart: unless-stopped
-    command: --interval 300 --cleanup --label-enable --scope duchinese-clone
-    environment:
-      - WATCHTOWER_SCOPE=duchinese-clone
-      - DOCKER_API_VERSION=1.44
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    networks:
-      - duchinese-clone-internal
 
   duchinese-clone-db:
     image: postgres:16-alpine
@@ -47,7 +34,7 @@ services:
     environment:
       POSTGRES_DB: hanzilane
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${duchinese_clone__db_admin_password:?set duchinese_clone__db_admin_password}
     volumes:
       - duchinese-clone-postgres-data:/var/lib/postgresql/data
     healthcheck:
