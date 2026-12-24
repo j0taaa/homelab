@@ -1,6 +1,6 @@
 services:
   duchinese-clone:
-    image: hanzilane:956e79aeb288877e398175f71bf31ad1f3c8f2db
+    image: hanzilane:f633a5602f3edaac07fe35382669c98d73efca69
     # The deployment script migrates and seeds once using a temporary database role.
     command: ["node", "server.js"]
     container_name: duchinese-clone
